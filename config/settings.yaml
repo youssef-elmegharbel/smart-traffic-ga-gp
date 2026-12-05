@@ -95,8 +95,8 @@ ensemble:
       learning_rate: [0.03, 0.1]
       num_leaves: [31, 63]
     mlp:
-      model__alpha: [0.0001, 0.01]
-      model__learning_rate_init: [0.001, 0.01]
+      model__regressor__alpha: [0.0001, 0.01]
+      model__regressor__learning_rate_init: [0.001, 0.01]
 
 eval:
   test_seeds_per_scenario: 10
