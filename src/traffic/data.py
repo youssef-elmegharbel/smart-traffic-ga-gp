@@ -51,7 +51,7 @@ def clean(df: pd.DataFrame, rain_max_mm: float = 100.0, gap_hours: int = 24) -> 
     return df[COLUMNS], report
 
 
-LAGS = (1, 2, 3, 24, 168)
+LAGS = (0, 1, 2, 3, 24, 168)       # lag_0 is the volume of hour t, known when predicting t + 1
 # lag_167 is "same hour last week" for the t+1 target; only the reference model reads it.
 REFERENCE_LAG = 167
 FEATURE_EXCLUDE = ("y", f"lag_{REFERENCE_LAG}")

@@ -72,7 +72,7 @@ levels:
   max_rate_vph: 2400
 
 data:
-  lags: [1, 2, 3, 24, 168]
+  lags: [0, 1, 2, 3, 24, 168]   # hours before the prediction time t; 0 is the current hour
   split:
     train: [2012, 2016]
     val: [2017, 2017]

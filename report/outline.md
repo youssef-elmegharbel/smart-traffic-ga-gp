@@ -72,34 +72,35 @@ So green is held while a platoon is arriving, and is given up once some other ph
 
 ## 7. Ensemble: next-hour volume
 
-- Features: at time t the model predicts the volume at t+1. `lag_k` is the volume at t−k for k = 1, 2, 3, 24, 168 (looked up by timestamp), so `lag_1` is 2 h before the predicted hour and `lag_168` is 169 h before it. The volume of hour t itself is not an input (see limitations). Also hour, weekday, month, holiday; weather at hour t only.
+- Features: at time t the model predicts the volume at t+1. `lag_k` is the volume at t−k for k = 0, 1, 2, 3, 24, 168 (looked up by timestamp), so `lag_0` is the current hour. Also hour, weekday, month, holiday; weather at hour t only.
+- **Departure from the plan:** the plan listed lags 1, 2, 3, 24 and 168 counted back from t, which left out the current hour's volume although it is already known when predicting hour t+1. The final review found this, and `lag_0` was added. Justification on the 2017 validation year (bases trained on 2012-2016): MAE random forest 198 → 161, LightGBM 198 → 160, network 252 → 196, ridge 614 → 430. The review had also measured the effect on the 2018 test year, so this one design change was not made blind to the test data; the test numbers below should be read with that in mind. All models were retuned and test C was rerun. Rows and splits are unchanged; GA, GP, test A and test B do not use the forecaster.
 - Reference: same hour last week.
 - Models: ridge, random forest, LightGBM [ke2017lightgbm], neural network (64, 32), from scikit-learn [pedregosa2011sklearn].
 - Tuning: 5-fold time-ordered cross-validation inside 2012-2016.
-- Stacking: non-negative ridge on 2017 predictions of models trained on 2012-2016; bases refitted on 2012-2017, weights frozen. Weights: ridge 0, random forest 0.39, LightGBM 0.445, network 0.174, intercept 15.
+- Stacking: non-negative ridge on 2017 predictions of models trained on 2012-2016; bases refitted on 2012-2017, weights frozen. Weights: ridge 0.01, random forest 0.16, LightGBM 0.72, network 0.11, intercept 5.
 
 | Model (test 2018) | MAE | RMSE | R² | Correct demand level |
 |---|---|---|---|---|
 | Same hour last week | 340.8 | 650.3 | 0.891 | 86.1 % |
-| Ridge | 625.3 | 838.4 | 0.818 | 77.7 % |
-| Random forest | 182.5 | 286.4 | 0.979 | 92.6 % |
-| LightGBM | 183.1 | 282.6 | 0.979 | 92.8 % |
-| Neural network | 222.6 | 336.0 | 0.971 | 91.2 % |
-| Simple average | 255.1 | 354.8 | 0.967 | 90.7 % |
-| Stacking | 185.7 | 284.6 | 0.979 | 92.5 % |
+| Ridge | 407.0 | 538.2 | 0.925 | 83.7 % |
+| Random forest | 146.3 | 226.2 | 0.987 | 94.1 % |
+| LightGBM | 146.2 | 223.3 | 0.987 | 94.6 % |
+| Neural network | 186.7 | 272.2 | 0.981 | 93.1 % |
+| Simple average | 179.3 | 253.7 | 0.983 | 93.6 % |
+| Stacking | 146.2 | 222.7 | 0.987 | 94.6 % |
 
-Stacking is far better than the simple average and the reference, but does not beat the best single models (random forest on MAE, LightGBM on RMSE). The two tree models are strong and similar, so there is little for a combiner to gain. Simple averaging is hurt by ridge, which cannot model the daily shape from `hour` as a single number.
+Stacking is clearly better than the simple average and the reference, and about equal to LightGBM, the best single model (MAE 146.15 against 146.17, RMSE 222.7 against 223.3). It puts most of its weight on LightGBM, so there is little for the combiner to add. Simple averaging is held back by ridge, which cannot model the daily shape from `hour` as a single number.
 
-Figures: `ensemble_vs_models.png`, `pred_vs_actual.png`, `error_by_hour.png`, `feature_importance.png` (volume one week earlier and hour of day dominate), `level_accuracy.png`.
+Figures: `ensemble_vs_models.png`, `pred_vs_actual.png`, `error_by_hour.png`, `feature_importance.png` (the current volume and the hour of day dominate), `level_accuracy.png`.
 
 ## 8. Integration: predictions choose the GA plan
 
 - Each hour the prediction picks the nearest demand level and that level's GA plan; the plan changes at the start of the next cycle.
-- On test C: stacking selector 39.9 ± 0.7, true-volume selector 39.7 ± 0.7, single medium plan 41.2 ± 2.0, baseline 48.2 ± 1.3.
-- The selector beats the baseline clearly (p < 0.001). It does not differ significantly from the single medium plan (p = 0.67), and loses to actuated control and GP.
-- A selector fed with "same hour last week" is 1.7 s worse than the stacking selector: significant per seed (p = 0.002), not per scenario-seed pair (p = 0.63).
-- Knowing the true volume barely helps (0.25 s), so the limit is the three fixed plans, not the prediction.
-- The selector's longest wait is high (about 265 s against 184 s for the single medium plan). All GA plans give left turns only 8-11 s, but the heavy plan makes a left-turner wait through a 127 s cycle (greens plus four 5 s changes) against 79 s for the medium plan.
+- On test C: stacking selector 39.7 ± 0.7, true-volume selector 39.7 ± 0.7, single medium plan 41.2 ± 2.0, baseline 48.2 ± 1.3.
+- The selector beats the baseline clearly (p < 0.001). It does not differ significantly from the single medium plan (p = 0.40 per pair, 0.064 per seed), and loses to actuated control and GP.
+- A selector fed with "same hour last week" is 1.9 s worse than the stacking selector: significant per seed (p = 0.002), not per scenario-seed pair (p = 0.11).
+- Knowing the true volume does not help (0.02 s, not significant), so the limit is the three fixed plans, not the prediction.
+- The selector's longest wait is high (about 277 s against 184 s for the single medium plan). All GA plans give left turns only 8-11 s, but the heavy plan makes a left-turner wait through a 127 s cycle (greens plus four 5 s changes) against 79 s for the medium plan.
 
 ## 9. Results
 
@@ -112,7 +113,7 @@ Mean delay (s/vehicle):
 | GA per level | 43.7 ± 2.2 | 59.4 ± 4.3 | — |
 | GA medium plan | 54.5 ± 3.5 | 53.2 ± 3.9 | 41.2 ± 2.0 |
 | GP rule | **28.4 ± 0.9** | 33.7 ± 1.6 | **31.5 ± 0.3** |
-| Selector (stacking) | — | — | 39.9 ± 0.7 |
+| Selector (stacking) | — | — | 39.7 ± 0.7 |
 
 Paired Wilcoxon signed-rank tests (mean difference in s). Two pairing units are shown: every (scenario, seed) pair (n = 90 / 40 / 30), and the 10 seeds after averaging the scenarios within each seed (the unit of the confidence intervals). Scenarios that share a seed are not independent, so the second is the stricter reading of "independent repetitions". 0.002 is the smallest value possible with 10 seeds.
 
@@ -123,7 +124,7 @@ Paired Wilcoxon signed-rank tests (mean difference in s). Two pairing units are 
 | GP − GA medium | −26.1; < 0.001; 0.002 | −19.4; < 0.001; 0.002 | −9.7; < 0.001; 0.002 |
 | GA per level − baseline | −15.1; < 0.001; 0.002 | +12.5; 0.93; 0.002 | — |
 | GA medium − baseline | −4.4; < 0.001; 0.002 | +6.2; 0.85; 0.002 | −7.0; < 0.001; 0.002 |
-| Selector − GA medium | — | — | −1.3; 0.67; 0.19 |
+| Selector − GA medium | — | — | −1.5; 0.40; 0.064 |
 
 Reading:
 - GP is clearly better than every fixed-time method. Against actuated control it is 1.5 s better on seen conditions, 2.2 s worse on unseen ones and 0.3 s better on real days (significant per seed, not per scenario-seed pair). All three differences are small: GP is about as good as actuated control.
@@ -152,7 +153,6 @@ Also report, per metric and per load, from `results/eval/*_summary_by_*.csv`: av
 - Only one of three GP runs found the best rule; more runs could change the result.
 - Test C covers three days, so it describes those days, not the whole year.
 - Wilcoxon results depend on the pairing unit (both are reported) and are not corrected for the number of comparisons; p-values near 0.01 are weak evidence.
-- The forecaster does not use the volume of the current hour t, which would already be known. On the 2017 validation year adding it lowers MAE from about 198 to about 160 for random forest and LightGBM. The reported results do not include it.
 - A vehicle that is still unfinished at the end of the episode is only charged delay up to that moment, which understates gridlock.
 - Fitness weights were chosen once, before testing, and not tuned.
 - Delay is clipped at 0 per vehicle; queue metrics do not include vehicles still waiting to enter the network (delay does).

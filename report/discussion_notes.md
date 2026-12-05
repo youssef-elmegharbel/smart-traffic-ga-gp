@@ -18,28 +18,28 @@ A chromosome is the four green times. 30 plans compete; each is simulated on 9 t
 GP evolves the formula itself, not just numbers. Every 5 s the formula scores all four phases. The winning rule says: a waiting phase scores its longest wait divided by 10; the green phase, while more than 5 vehicles are still approaching, scores that count. So it holds green for an arriving platoon and leaves when someone else has waited long enough. It cuts delay roughly in half against the baseline on test A, stays good on unseen conditions because it reacts to measurements, and performs about like actuated control. Protected division returns 1 when dividing by zero, and a score that is not finite is never chosen.
 
 ## What the forecaster sees
-At time t it predicts the volume at t+1 from the volume 1, 2, 3, 24 and 168 hours before t (so 2, 3, 4, 25 and 169 hours before the predicted hour), the calendar, and the weather at t. The volume of hour t itself is not used; adding it would improve the forecast (validation MAE about 198 to 160). Say this plainly if asked what `lag_1` means.
+At time t it predicts the volume at t+1 from the volume now (`lag_0`) and 1, 2, 3, 24 and 168 hours before now, the calendar, and the weather at t. The plan originally left out the current volume; adding it is a stated departure, justified on the 2017 validation year (random forest and LightGBM MAE about 198 to 160). Be open that the review had also seen its effect on 2018.
 
-## Ridge regression: MAE 625
-A weighted sum of the features with a penalty on large weights. It treats hour of day as one number, so it cannot draw two rush-hour peaks. It is worse than repeating last week's value, which shows the problem is non-linear.
+## Ridge regression: MAE 407
+A weighted sum of the features with a penalty on large weights. It treats hour of day as one number, so it cannot draw two rush-hour peaks. It is worse than repeating last week's value (341), which shows the problem is non-linear.
 
-## Random forest: MAE 182
+## Random forest: MAE 146
 200 decision trees, each on a bootstrap sample, averaged. Trees split on hour and weekday, so daily shapes come naturally. Averaging many trees reduces variance (bagging).
 
-## LightGBM: MAE 183, best RMSE 283
-Gradient boosting: trees are added one at a time, each correcting the errors left by the previous ones, with histogram-based splits that make it fast [Ke et al. 2017]. The most important inputs are the volume one week earlier and the hour of day.
+## LightGBM: MAE 146, best single RMSE 223
+Gradient boosting: trees are added one at a time, each correcting the errors left by the previous ones, with histogram-based splits that make it fast [Ke et al. 2017]. The most important inputs are the current volume and the hour of day.
 
-## Neural network: MAE 223
+## Neural network: MAE 187
 Two hidden layers (64 and 32 units) trained by gradient descent on standardised inputs and target, stopping early when a held-out part of the training data stops improving.
 
-## Simple average: MAE 255
-Mean of the four predictions. It gives the weak ridge model a quarter of the vote, so it is worse than three of its members.
+## Simple average: MAE 179
+Mean of the four predictions. It gives the weak ridge model a quarter of the vote, so it is worse than both tree models.
 
-## Stacking: MAE 186, RMSE 285
-A second model (ridge with non-negative weights) learns how much to trust each base model, from predictions on 2017, a year they did not train on. It gave ridge weight 0, random forest 0.39, LightGBM 0.45 and the network 0.17. It fixes the average's weakness but does not beat the best single model: when two members are very good and similar, there is little to combine. MAE of 186 vehicles/h is about half the error of "same hour last week" (341), and its RMSE is less than half (285 against 650).
+## Stacking: MAE 146, RMSE 223
+A second model (ridge with non-negative weights) learns how much to trust each base model, from predictions on 2017, a year they did not train on. It gave ridge 0.01, random forest 0.16, LightGBM 0.72 and the network 0.11. It fixes the average's weakness but is only level with LightGBM: when one member dominates, there is little to combine. MAE of 146 vehicles/h is less than half the error of "same hour last week" (341), and its RMSE is about a third (223 against 650).
 
-## Prediction-driven plan selection: 39.9 on test C
-Each hour the forecast picks light, medium or heavy, and that GA plan runs. It picks the correct level in 92.5 % of test hours. It beats the baseline (48.2) but not significantly the single medium plan (41.2), and using the true volume gives almost the same (39.7). So better forecasting would not help here; better or more adaptive plans would.
+## Prediction-driven plan selection: 39.7 on test C
+Each hour the forecast picks light, medium or heavy, and that GA plan runs. It picks the correct level in 94.6 % of test hours. It beats the baseline (48.2) but not significantly the single medium plan (41.2), and using the true volume gives the same (39.7). Making the forecast much more accurate (MAE 186 to 146) moved the selector only from 39.9 to 39.7: better or more adaptive plans are what would help.
 
 ## Likely questions
 - **How do you know there is no leakage?** Splits are by the year of the predicted hour; lags are looked up by timestamp; weather is from hour t; tuning stays inside 2012-2016; the combiner is fitted on 2017; GA and GP are chosen on validation seeds; test seeds never appear before testing. Tests check each of these.

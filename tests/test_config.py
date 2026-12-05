@@ -10,7 +10,7 @@ def test_settings_pin_spec_values():
     assert (s.gp.pop, s.gp.gens, s.gp.max_depth, s.gp.decision_interval_s) == (100, 30, 6, 5)
     assert s.ga.runs == s.gp.runs == 3
     assert s.eval.test_seeds_per_scenario == 10
-    assert s.data.lags == [1, 2, 3, 24, 168]
+    assert s.data.lags == [0, 1, 2, 3, 24, 168]
 
 
 def test_seed_pools_disjoint():

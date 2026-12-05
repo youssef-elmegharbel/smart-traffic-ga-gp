@@ -44,7 +44,7 @@ def test_target_is_next_hour_and_weather_is_current():
     assert f.loc[t, "y"] == df.loc[t + H, "traffic_volume"]
     assert f.loc[t, "temp"] == df.loc[t, "temp"]
     assert f.loc[t, "clouds_all"] == df.loc[t, "clouds_all"]
-    for k in (1, 2, 3, 24, 168):
+    for k in (0, 1, 2, 3, 24, 168):
         assert f.loc[t, f"lag_{k}"] == df.loc[t - k * H, "traffic_volume"]
     assert f.loc[t, "weather_Clear"] + f.loc[t, "weather_Rain"] == 1
 
@@ -59,7 +59,7 @@ def test_calendar_features_describe_the_current_hour():
 
 def test_feature_columns_exclude_target_and_reference_lag():
     cols = feature_columns(make_features(hourly()))
-    assert "y" not in cols and "lag_167" not in cols and "lag_168" in cols
+    assert "y" not in cols and "lag_167" not in cols and "lag_168" in cols and "lag_0" in cols     # lag_0 = volume at t
     assert set(FEATURE_EXCLUDE) == {"y", "lag_167"}
 
 
