@@ -56,6 +56,16 @@ C:\envs\ml\Scripts\python.exe scripts\run_all.py
 
 `run_ga.py` and `run_gp.py` accept `--pop` and `--gens` for a quick smoke run, written under `results/smoke/`.
 
+## Visual replay
+
+Watch methods side by side on one test scenario in the SUMO viewer (after the full run):
+
+```powershell
+C:\envs\ml\Scripts\python.exe scripts\replay.py --scenario A_heavy_ew_heavy
+```
+
+One window opens per method, by default baseline, the GA plan and GP. Add `--method baseline gp actuated` to choose, `--paused` to start each window with its play button, `--delay 200` to slow down (milliseconds per simulated second, default 100) and `--close` to close the windows automatically. A wrong `--scenario` name lists the valid ones. Without `--close`, dismiss the "Simulation ended" box in each window and close it; the metrics then print and are checked against the saved evaluation.
+
 ## Seeds and reproducibility
 
 All parameters are in `config/settings.yaml`.

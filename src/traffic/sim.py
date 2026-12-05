@@ -78,12 +78,14 @@ class _Observer:
         return Observation(*values, current_phase=safety.current_phase, green_elapsed=safety.green_elapsed)
 
 
-def run_episode(sc: Scenario, ctrl_spec: dict, settings, gui: bool = False) -> EpisodeResult:
+def run_episode(sc: Scenario, ctrl_spec: dict, settings, gui: bool = False, gui_args=(),
+                additional=()) -> EpisodeResult:
     """Simulate warm-up plus measured time and report metrics for the measured part.
 
     Only vehicles scheduled to depart in the measured window are counted. A vehicle's
     delay runs from its scheduled departure to its arrival, or to the end of the episode
     if it never arrives (including vehicles that never got into the network).
+    ``gui_args`` are extra viewer options and ``additional`` extra SUMO additional files.
     """
     if gui:
         import traci as sim
@@ -109,10 +111,15 @@ def run_episode(sc: Scenario, ctrl_spec: dict, settings, gui: bool = False) -> E
         cmd = [str(binary), "-n", str(net), "-r", str(routes), "--seed", str(sc.seed),
                "--step-length", str(settings.episode.step_s), "--no-step-log", "true",
                "--no-warnings", "true", "--time-to-teleport", "-1"]
+        extras = [str(path) for path in additional]
         if controller.uses_builtin_tls:
             extra = Path(tmp) / "actuated.add.xml"
             extra.write_text(actuated_program(safety_cfg.min_green, safety_cfg.max_green), encoding="utf-8")
-            cmd += ["-a", str(extra)]
+            extras.append(str(extra))
+        if extras:
+            cmd += ["-a", ",".join(extras)]
+        if gui:
+            cmd += [str(arg) for arg in gui_args]
 
         sim.start(cmd)
         try:
