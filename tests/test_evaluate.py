@@ -135,6 +135,21 @@ def test_paired_test_uses_matched_seeds():
     assert p.iloc[0]["mean_diff"] == pytest.approx(np.mean(gp - base)) and p.iloc[0]["n"] == 12
 
 
+def test_paired_test_is_also_reported_per_seed():
+    """Scenarios that share a seed are not independent, so the seed is a second pairing unit."""
+    rng = np.random.default_rng(1)
+    parts = []
+    for k, name in enumerate(("A_light_balanced", "A_light_ns_heavy")):
+        base = rng.normal(30 + 10 * k, 5, 8)
+        gp = base - rng.normal(2, 2, 8)
+        parts.append(toy({"gp": gp, "baseline": base}).assign(scenario=name))
+    df = pd.concat(parts)
+    means = df.groupby(["seed", "method"])["avg_wait"].mean().unstack()
+    row = paired_tests(df, "avg_wait", [("gp", "baseline")]).iloc[0]
+    assert row["n"] == 16 and row["n_seed"] == 8
+    assert row["p_seed"] == pytest.approx(stats.wilcoxon(means["gp"], means["baseline"]).pvalue)
+
+
 def test_paired_test_of_identical_methods_and_missing_methods():
     df = toy({"gp": [1.0, 2.0, 3.0], "baseline": [1.0, 2.0, 3.0]})
     p = paired_tests(df, "avg_wait", [("gp", "baseline"), ("ga_level", "baseline")])

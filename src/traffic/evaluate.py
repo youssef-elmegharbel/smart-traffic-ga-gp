@@ -116,8 +116,18 @@ def summarize(df: pd.DataFrame, metric: str, by: str = "level") -> pd.DataFrame:
     return out
 
 
+def _wilcoxon_p(a, b) -> float:
+    """Two-sided Wilcoxon signed-rank p-value; 1 when the two samples are identical."""
+    return 1.0 if np.allclose(a - b, 0) else float(stats.wilcoxon(a, b).pvalue)
+
+
 def paired_tests(df: pd.DataFrame, metric: str, pairs=DEFAULT_PAIRS + SELECTOR_PAIRS) -> pd.DataFrame:
-    """Two-sided Wilcoxon signed-rank test per pair of methods on matched (scenario, seed)."""
+    """Two-sided Wilcoxon signed-rank test per pair of methods.
+
+    ``p`` pairs on matched (scenario, seed). Scenarios that share a seed are not
+    independent, so ``p_seed`` first averages the scenarios within each seed, the same
+    unit the confidence intervals use.
+    """
     rows = []
     for test_set, group in df.groupby("test_set"):
         table = group.pivot_table(index=["scenario", "seed"], columns="method", values=metric)
@@ -125,11 +135,13 @@ def paired_tests(df: pd.DataFrame, metric: str, pairs=DEFAULT_PAIRS + SELECTOR_P
             if a not in table or b not in table:
                 continue
             both = table[[a, b]].dropna()
-            diff = both[a] - both[b]
-            p = 1.0 if np.allclose(diff, 0) else float(stats.wilcoxon(both[a], both[b]).pvalue)
-            rows.append({"test_set": test_set, "metric": metric, "a": a, "b": b, "mean_diff": float(diff.mean()),
-                         "p": p, "n": len(both)})
-    return pd.DataFrame(rows, columns=["test_set", "metric", "a", "b", "mean_diff", "p", "n"])
+            seeds = both.groupby(level="seed").mean()
+            rows.append({"test_set": test_set, "metric": metric, "a": a, "b": b,
+                         "mean_diff": float((both[a] - both[b]).mean()),
+                         "p": _wilcoxon_p(both[a], both[b]), "n": len(both),
+                         "p_seed": _wilcoxon_p(seeds[a], seeds[b]), "n_seed": len(seeds)})
+    columns = ["test_set", "metric", "a", "b", "mean_diff", "p", "n", "p_seed", "n_seed"]
+    return pd.DataFrame(rows, columns=columns)
 
 
 def write_statistics(df: pd.DataFrame, test_set: str, settings) -> None:

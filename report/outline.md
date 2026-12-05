@@ -22,7 +22,7 @@ Numbers below come from the full run of `scripts/run_all.py` (files under `resul
 
 - Training: 3 levels × 3 direction patterns × seeds 1-3. Validation: same combinations, seeds 101-105 (only used to choose the final GA plans and GP rule).
 - Test A: same combinations, 10 unseen seeds (90 episodes per method).
-- Test B: unseen conditions, 40 % left turns at each level, and demand changing light → heavy → medium every 400 s (40 episodes per method).
+- Test B: unseen conditions, 40 % left turns at each level, and demand changing light → heavy → medium at 0, 400 and 800 s of simulation time, so the measured 900 s hold 100 s light, 400 s heavy and 400 s medium (40 episodes per method).
 - Test C: three real days from 2018 (Tuesday-Thursday 2018-05-22, Saturday 2018-06-16, holiday 2018-05-28), 15 simulated minutes per real hour, queues carried over, 10 seeds each.
 - Every method sees identical vehicles (arrivals are written into the route file from the scenario seed).
 
@@ -34,7 +34,7 @@ Numbers below come from the full run of `scripts/run_all.py` (files under `resul
 ## 5. GA: optimised fixed timing
 
 - Chromosome: 4 integer green times in [8, 60] s. One evolution per demand level.
-- Fitness (minimise): mean delay + 0.1 × longest queue, averaged over 9 training scenarios. Delay is the main goal; the queue term (10 queued vehicles cost as much as 1 s of delay) discourages plans that let one queue grow long.
+- Fitness (minimise): mean delay + 0.1 × longest queue, averaged over 9 training scenarios. Delay is the main goal; the queue term (10 queued vehicles cost as much as 1 s of delay) discourages plans that let the total queue at the intersection (all eight incoming lanes together, at its peak) grow long.
 - Operators: tournament selection (size 3) keeps pressure moderate; blend crossover (alpha 0.5, probability 0.7) suits numeric genes; Gaussian mutation (sigma 5 s, per gene 0.25, probability 0.3) makes local changes; genes are rounded and clipped; 2 elites so the best plan is never lost.
 - Settings: population 30, 30 generations, 3 independent runs per level.
 - Cost: 24,993 simulated episodes in about 9 minutes on 11 processes (identical plans are not re-simulated).
@@ -50,7 +50,7 @@ Figure: `results/plots/fitness_curves.png`.
 ## 6. GP: evolved adaptive rule
 
 - Every 5 s after minimum green, one expression scores each of the 4 phases; the highest score gets green, ties keep the current phase, at 60 s the best other phase takes over.
-- Terminals (per phase): queue, total waiting time, longest wait, approaching vehicles, time since served, is green, green elapsed, queue of the other phases, constants (random in [-1, 1], and 1, 5, 10).
+- Terminals (per phase): queue, total waiting time, longest wait, approaching vehicles, time since served, is green, green elapsed (0 for phases that are not green), queue of the other phases, constants (random in [-1, 1], and 1, 5, 10).
 - Functions: add, sub, mul, protected divide (returns 1 when the denominator is near 0), min, max, if-greater.
 - Fitness (minimise): mean delay + 1.0 × vehicles waiting over 120 s + 0.5 × switches per minute + 0.05 × tree nodes. Unsafe signal behaviour cannot happen: the safety layer enforces yellow, all-red and green limits.
 - Constraints and operators: maximum depth 6; tournament 3; subtree crossover (0.7); subtree or point mutation (0.2); 2 elites. Each generation trains on 6 rotating scenarios (2 per level); the 5 best final trees are re-scored on all 27.
@@ -72,7 +72,7 @@ So green is held while a platoon is arriving, and is given up once some other ph
 
 ## 7. Ensemble: next-hour volume
 
-- Features: volume 1, 2, 3, 24, 168 h back (looked up by timestamp); hour, weekday, month, holiday; weather at hour t only.
+- Features: at time t the model predicts the volume at t+1. `lag_k` is the volume at t−k for k = 1, 2, 3, 24, 168 (looked up by timestamp), so `lag_1` is 2 h before the predicted hour and `lag_168` is 169 h before it. The volume of hour t itself is not an input (see limitations). Also hour, weekday, month, holiday; weather at hour t only.
 - Reference: same hour last week.
 - Models: ridge, random forest, LightGBM [ke2017lightgbm], neural network (64, 32), from scikit-learn [pedregosa2011sklearn].
 - Tuning: 5-fold time-ordered cross-validation inside 2012-2016.
@@ -97,8 +97,9 @@ Figures: `ensemble_vs_models.png`, `pred_vs_actual.png`, `error_by_hour.png`, `f
 - Each hour the prediction picks the nearest demand level and that level's GA plan; the plan changes at the start of the next cycle.
 - On test C: stacking selector 39.9 ± 0.7, true-volume selector 39.7 ± 0.7, single medium plan 41.2 ± 2.0, baseline 48.2 ± 1.3.
 - The selector beats the baseline clearly (p < 0.001). It does not differ significantly from the single medium plan (p = 0.67), and loses to actuated control and GP.
+- A selector fed with "same hour last week" is 1.7 s worse than the stacking selector: significant per seed (p = 0.002), not per scenario-seed pair (p = 0.63).
 - Knowing the true volume barely helps (0.25 s), so the limit is the three fixed plans, not the prediction.
-- The selector's longest wait is high (about 265 s against 184 s for the single medium plan): the plans give left turns only 8-11 s.
+- The selector's longest wait is high (about 265 s against 184 s for the single medium plan). All GA plans give left turns only 8-11 s, but the heavy plan makes a left-turner wait through a 127 s cycle (greens plus four 5 s changes) against 79 s for the medium plan.
 
 ## 9. Results
 
@@ -113,20 +114,21 @@ Mean delay (s/vehicle):
 | GP rule | **28.4 ± 0.9** | 33.7 ± 1.6 | **31.5 ± 0.3** |
 | Selector (stacking) | — | — | 39.9 ± 0.7 |
 
-Paired Wilcoxon on matched scenario and seed (mean difference, p):
+Paired Wilcoxon signed-rank tests (mean difference in s). Two pairing units are shown: every (scenario, seed) pair (n = 90 / 40 / 30), and the 10 seeds after averaging the scenarios within each seed (the unit of the confidence intervals). Scenarios that share a seed are not independent, so the second is the stricter reading of "independent repetitions". 0.002 is the smallest value possible with 10 seeds.
 
-| Pair | Test A | Test B | Test C |
+| Pair | Test A: diff; p pairs; p seeds | Test B | Test C |
 |---|---|---|---|
-| GP − baseline | −30.5, < 0.001 | −13.3, < 0.001 | −16.7, < 0.001 |
-| GP − actuated | −1.5, 0.014 | +2.2, 0.009 | −0.3, 0.37 |
-| GP − GA medium | −26.1, < 0.001 | −19.4, < 0.001 | −9.7, < 0.001 |
-| GA per level − baseline | −15.1, < 0.001 | +12.5, 0.93 | — |
-| GA medium − baseline | −4.4, < 0.001 | +6.2, 0.85 | −7.0, < 0.001 |
+| GP − baseline | −30.5; < 0.001; 0.002 | −13.3; < 0.001; 0.002 | −16.7; < 0.001; 0.002 |
+| GP − actuated | −1.5; 0.014; 0.002 | +2.2; 0.009; 0.010 | −0.3; 0.37; 0.010 |
+| GP − GA medium | −26.1; < 0.001; 0.002 | −19.4; < 0.001; 0.002 | −9.7; < 0.001; 0.002 |
+| GA per level − baseline | −15.1; < 0.001; 0.002 | +12.5; 0.93; 0.002 | — |
+| GA medium − baseline | −4.4; < 0.001; 0.002 | +6.2; 0.85; 0.002 | −7.0; < 0.001; 0.002 |
+| Selector − GA medium | — | — | −1.3; 0.67; 0.19 |
 
 Reading:
-- GP is clearly better than every fixed-time method. Against actuated control it is slightly better on seen conditions, slightly worse on unseen ones and level on real days: it matches actuated control rather than beating it.
+- GP is clearly better than every fixed-time method. Against actuated control it is 1.5 s better on seen conditions, 2.2 s worse on unseen ones and 0.3 s better on real days (significant per seed, not per scenario-seed pair). All three differences are small: GP is about as good as actuated control.
 - GA-level uses information GP is not given (the demand level). The fair comparison with GP is the GA medium plan.
-- On test B, GA does worse than the baseline on average. The plans were evolved for 20 % left turns and give left phases 8-11 s; with 40 % left turns the heavy plan reaches 127 s delay at heavy demand against 59 s for the baseline. The mean difference is positive while the Wilcoxon p-value is large because GA wins on some conditions and loses badly on others.
+- On test B, GA does worse than the baseline on average. The plans were evolved for 20 % left turns and give left phases 8-11 s; with 40 % left turns the heavy plan reaches 127 s delay at heavy demand against 59 s for the baseline. Per scenario-seed pair the test is not significant (GA wins on some conditions and loses badly on others); averaged per seed, GA is worse in all 10 seeds.
 
 Also report, per metric and per load, from `results/eval/*_summary_by_*.csv`: average waiting time, average queue, throughput, travel time, longest wait. Figures: `methods_by_load_test_*.png`, `queue_over_time_test_*.png`.
 
@@ -149,7 +151,9 @@ Also report, per metric and per load, from `results/eval/*_summary_by_*.csv`: av
 - One intersection, no pedestrians, no emergency vehicles.
 - Only one of three GP runs found the best rule; more runs could change the result.
 - Test C covers three days, so it describes those days, not the whole year.
-- Wilcoxon tests pool scenarios within a test set and are not corrected for the number of comparisons; p-values near 0.01 are weak evidence.
+- Wilcoxon results depend on the pairing unit (both are reported) and are not corrected for the number of comparisons; p-values near 0.01 are weak evidence.
+- The forecaster does not use the volume of the current hour t, which would already be known. On the 2017 validation year adding it lowers MAE from about 198 to about 160 for random forest and LightGBM. The reported results do not include it.
+- A vehicle that is still unfinished at the end of the episode is only charged delay up to that moment, which understates gridlock.
 - Fitness weights were chosen once, before testing, and not tuned.
 - Delay is clipped at 0 per vehicle; queue metrics do not include vehicles still waiting to enter the network (delay does).
 

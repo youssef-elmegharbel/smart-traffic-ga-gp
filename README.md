@@ -77,7 +77,7 @@ Only vehicles scheduled to depart during the 900 s after the 300 s warm-up are c
 | `avg_queue`, `max_queue` | halting vehicles on all eight incoming lanes together, per second: mean and largest |
 | `throughput` | counted vehicles that completed their trip |
 | `avg_travel_time` | arrival − scheduled departure, completed vehicles |
-| `n_longwait` | vehicles that waited more than 120 s |
+| `n_longwait` | vehicles that entered the network and halted in it for more than 120 s in total |
 | `n_switches` | phase changes |
 | `n_uninserted`, `n_unfinished` | vehicles that never entered, or were still driving at the end |
 

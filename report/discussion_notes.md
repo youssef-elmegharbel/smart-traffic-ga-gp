@@ -3,7 +3,7 @@
 Delay is mean delay per vehicle in seconds on test A / B / C. Lower is better.
 
 ## Safety layer
-Every controller only asks for a phase. The safety layer ignores requests before 8 s of green, forces a change at 60 s, and always inserts 3 s yellow and 2 s all-red. No evolved rule can produce an unsafe signal.
+The baseline, GA, GP and selector controllers only ask for a phase. The safety layer ignores requests before 8 s of green, forces a change at 60 s, and always inserts 3 s yellow and 2 s all-red. No evolved rule can produce an unsafe signal. SUMO's actuated reference runs inside SUMO instead, with the same 3 s, 2 s and 8-60 s limits written into its signal program (checked by a test).
 
 ## Baseline (fixed time): 58.8 / 47.0 / 48.2
 A cycle of 30, 15, 30 and 15 s that never looks at traffic. It wastes green on empty phases at light demand and cannot serve a one-sided heavy flow: at heavy demand with a dominant direction, vehicles fail to even enter the network.
@@ -16,6 +16,9 @@ A chromosome is the four green times. 30 plans compete; each is simulated on 9 t
 
 ## GP rule: 28.4 / 33.7 / 31.5
 GP evolves the formula itself, not just numbers. Every 5 s the formula scores all four phases. The winning rule says: a waiting phase scores its longest wait divided by 10; the green phase, while more than 5 vehicles are still approaching, scores that count. So it holds green for an arriving platoon and leaves when someone else has waited long enough. It cuts delay roughly in half against the baseline on test A, stays good on unseen conditions because it reacts to measurements, and performs about like actuated control. Protected division returns 1 when dividing by zero, and a score that is not finite is never chosen.
+
+## What the forecaster sees
+At time t it predicts the volume at t+1 from the volume 1, 2, 3, 24 and 168 hours before t (so 2, 3, 4, 25 and 169 hours before the predicted hour), the calendar, and the weather at t. The volume of hour t itself is not used; adding it would improve the forecast (validation MAE about 198 to 160). Say this plainly if asked what `lag_1` means.
 
 ## Ridge regression: MAE 625
 A weighted sum of the features with a penalty on large weights. It treats hour of day as one number, so it cannot draw two rush-hour peaks. It is worse than repeating last week's value, which shows the problem is non-linear.
@@ -40,6 +43,6 @@ Each hour the forecast picks light, medium or heavy, and that GA plan runs. It p
 
 ## Likely questions
 - **How do you know there is no leakage?** Splits are by the year of the predicted hour; lags are looked up by timestamp; weather is from hour t; tuning stays inside 2012-2016; the combiner is fitted on 2017; GA and GP are chosen on validation seeds; test seeds never appear before testing. Tests check each of these.
-- **Why a paired test?** All methods see the same vehicles, so differences per scenario and seed remove most of the random variation.
+- **Why a paired test?** All methods see the same vehicles, so differences per scenario and seed remove most of the random variation. We also test on per-seed averages, because scenarios that share a seed are not independent.
 - **Why is throughput almost equal across methods on test C?** Over a day nearly every vehicle eventually gets through; methods differ in how long they wait.
 - **Why did GA-level lose on test B?** See the GA paragraph: left-turn share changed.
