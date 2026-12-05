@@ -1,0 +1,101 @@
+# All parameters, seeds, weights and paths. Paths are relative to the project root.
+paths:
+  raw_csv: data/raw/Metro_Interstate_Traffic_Volume.csv
+  net_dir: sim/net
+  scenario_dir: sim/scenarios
+  results_dir: results
+
+# Scenario seeds. The three pools never overlap.
+seeds:
+  train: [1, 2, 3]
+  val: [101, 102, 103, 104, 105]
+  test: [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 1010]
+
+# Safety layer that no controller can override (seconds).
+safety:
+  yellow: 3
+  all_red: 2
+  min_green: 8
+  max_green: 60
+
+episode:
+  warmup_s: 300      # simulated, excluded from every metric
+  measure_s: 900
+  step_s: 1
+
+baseline:
+  greens: [30, 15, 30, 15]   # NS through/right, NS left, EW through/right, EW left
+
+ga:
+  pop: 30
+  gens: 30
+  tournsize: 3
+  elites: 2
+  train_seeds: 3
+  runs: 3
+  run_seeds: [11, 12, 13]
+  cx_prob: 0.7
+  mut_prob: 0.3
+  blend_alpha: 0.5
+  mut_sigma: 5.0
+  mut_indpb: 0.25
+
+gp:
+  pop: 100
+  gens: 30
+  tournsize: 3
+  elites: 2
+  max_depth: 6
+  decision_interval_s: 5
+  runs: 3
+  run_seeds: [21, 22, 23]
+  cx_prob: 0.7
+  mut_prob: 0.2
+  subset_size: 6        # training scenarios per generation
+  init_min_depth: 1
+  init_max_depth: 4
+
+# Fitness weights (minimised). Fixed before any test scenario is run.
+fitness:
+  w_queue: 0.1       # GA: seconds of delay per vehicle in the longest queue
+  w_longwait: 1.0    # GP: per vehicle that waited longer than longwait_s
+  longwait_s: 120
+  w_switch: 0.5      # GP: per signal switch per measured minute
+  w_size: 0.05       # GP: per tree node
+
+levels:
+  percentiles: [25, 50, 90]     # light, medium, heavy (training-years volume)
+  reference_percentile: 99      # volume mapped to max_rate_vph
+  max_rate_vph: 2400            # total arrivals over all four approaches
+
+data:
+  lags: [1, 2, 3, 24, 168]
+  split:
+    train: [2012, 2016]
+    val: [2017, 2017]
+    test: [2018, 2018]
+  rain_max_mm: 100.0   # rain_1h above this is treated as a sensor error
+  gap_hours: 24        # runs of missing hours longer than this are reported as gaps
+
+ensemble:
+  random_state: 42
+  cv_splits: 5
+  grids:
+    ridge:
+      model__alpha: [0.1, 1.0, 10.0, 100.0]
+    rf:
+      n_estimators: [200]
+      max_depth: [null, 20]
+      min_samples_leaf: [1, 5]
+    lgbm:
+      n_estimators: [300, 800]
+      learning_rate: [0.03, 0.1]
+      num_leaves: [31, 63]
+    mlp:
+      model__alpha: [0.0001, 0.01]
+      model__learning_rate_init: [0.001, 0.01]
+
+eval:
+  test_seeds_per_scenario: 10
+  test_c_seeds: 10      # seeds per test C window
+  workers: null         # null: all cores but one

@@ -1,0 +1,27 @@
+# local assistant notes
+CLAUDE.md
+.claude/
+
+# data and generated outputs
+data/
+results/
+sim/net/*
+!sim/net/.gitkeep
+sim/scenarios/*
+!sim/scenarios/.gitkeep
+
+# environments and caches
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+*.egg-info/
+
+# OS and editor files
+~$*
+Thumbs.db
+.DS_Store
+.vscode/
+.idea/
