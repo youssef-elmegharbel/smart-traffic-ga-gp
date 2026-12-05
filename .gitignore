@@ -10,6 +10,28 @@ sim/net/*
 sim/scenarios/*
 !sim/scenarios/.gitkeep
 
+# course handouts and office documents
+*.docx
+*.doc
+*.pptx
+*.xlsx
+*.pdf
+
+# assistant scratch
+.superpowers/
+
+# secrets
+.env
+.env.*
+
+# logs, saved models and other large outputs
+*.log
+*.pkl
+*.joblib
+*.npz
+*.zip
+*.bundle
+
 # environments and caches
 .venv/
 venv/
