@@ -6,7 +6,9 @@ make_controller().
 from dataclasses import dataclass
 
 import numpy as np
+from deap import gp
 
+from traffic.gp_primitives import make_pset
 from traffic.safety import N_PHASES, SafetyLayer
 
 
@@ -52,10 +54,54 @@ class ActuatedController(Controller):
     uses_builtin_tls = True
 
 
+_PSET = make_pset()
+
+
+class GPController(Controller):
+    """Scores each phase with an evolved expression and requests the best one."""
+
+    uses_observation = True
+
+    def __init__(self, expr: str, decision_interval_s: int = 5):
+        self.expr = expr
+        self.interval = decision_interval_s
+        self._rule = gp.compile(expr, _PSET)
+        self._last_decision = None
+
+    def reset(self, scenario) -> None:
+        self._last_decision = None
+
+    def scores(self, obs: Observation) -> np.ndarray:
+        """One score per phase; NaN and infinities become -inf (never chosen)."""
+        is_green = (np.arange(N_PHASES) == obs.current_phase).astype(float)
+        with np.errstate(all="ignore"):
+            raw = self._rule(obs.queue, obs.wait_total, obs.wait_max, obs.approaching, obs.since_served,
+                             is_green, is_green * obs.green_elapsed, obs.queue.sum() - obs.queue)
+            values = np.broadcast_to(np.asarray(raw, dtype=float), (N_PHASES,))
+        return np.where(np.isfinite(values), values, -np.inf)
+
+    def request(self, t, obs, safety):
+        if not (safety.can_switch or safety.must_switch):
+            return None
+        if not safety.must_switch and self._last_decision is not None and t - self._last_decision < self.interval:
+            return None
+        self._last_decision = t
+        scores = self.scores(obs)
+        current = safety.current_phase
+        if safety.must_switch:
+            scores = scores.copy()
+            scores[current] = -np.inf
+        if not np.isfinite(scores).any():
+            return None
+        best = int(np.argmax(scores))
+        return current if scores[current] >= scores[best] else best
+
+
 # kind -> factory(spec) ; later modules register more kinds here
 CONTROLLERS = {
     "fixed": lambda spec: FixedTimeController(spec["greens"]),
     "actuated": lambda spec: ActuatedController(),
+    "gp": lambda spec: GPController(spec["expr"], spec.get("decision_interval_s", 5)),
 }
 
 
