@@ -1,7 +1,9 @@
-"""Print the cleaning report and the number of rows per year."""
+"""Print the cleaning report, the rows per year and the rows each split keeps."""
 import traffic  # noqa: F401  (must come before pandas)
+import pandas as pd
+
 from traffic.config import load_settings
-from traffic.data import clean, load_raw
+from traffic.data import clean, load_raw, make_features, split
 
 
 def main() -> None:
@@ -17,6 +19,11 @@ def main() -> None:
         print(f"  {start} to {end} ({(end - start).days + 1} days)")
     print("hourly rows per year:")
     print(df.groupby(df.index.year).size().to_string())
+    feat = make_features(df, s.data.lags)
+    print(f"rows with all lags and a target: {len(feat)}")
+    for name, part in split(feat, s.data.split).items():
+        target = part.index + pd.Timedelta(hours=1)
+        print(f"  {name}: {len(part)} rows, target hours {target.min()} to {target.max()}")
 
 
 if __name__ == "__main__":

@@ -49,3 +49,44 @@ def clean(df: pd.DataFrame, rain_max_mm: float = 100.0, gap_hours: int = 24) -> 
         "date_max": df.index.max(),
     }
     return df[COLUMNS], report
+
+
+LAGS = (1, 2, 3, 24, 168)
+# lag_167 is "same hour last week" for the t+1 target; only the reference model reads it.
+REFERENCE_LAG = 167
+FEATURE_EXCLUDE = ("y", f"lag_{REFERENCE_LAG}")
+
+
+def make_features(df: pd.DataFrame, lags=LAGS) -> pd.DataFrame:
+    """One row per prediction time t; the target y is the volume at t + 1 h.
+
+    Lags are looked up by timestamp. Rows with a missing lag or target are dropped.
+    Weather and calendar fields describe hour t only.
+    """
+    volume = df["traffic_volume"]
+    index = df.index
+
+    def volume_at(offset_hours: int):
+        return volume.reindex(index + pd.Timedelta(hours=offset_hours)).to_numpy(dtype=float)
+
+    feat = pd.DataFrame({f"lag_{k}": volume_at(-k) for k in (*lags, REFERENCE_LAG)}, index=index)
+    feat["hour"] = index.hour
+    feat["weekday"] = index.weekday
+    feat["month"] = index.month
+    feat["holiday"] = df["holiday"].astype(int)
+    for col in ("temp", "rain_1h", "snow_1h", "clouds_all"):
+        feat[col] = df[col].astype(float)
+    feat = feat.join(pd.get_dummies(df["weather_main"], prefix="weather", dtype=int))
+    feat["y"] = volume_at(1)
+    return feat.dropna()
+
+
+def feature_columns(feat: pd.DataFrame) -> list[str]:
+    """The model inputs of a feature frame."""
+    return [c for c in feat.columns if c not in FEATURE_EXCLUDE]
+
+
+def split(feat: pd.DataFrame, split_cfg: dict) -> dict[str, pd.DataFrame]:
+    """Split by the year of the target hour (t + 1 h)."""
+    year = (feat.index + HOUR).year
+    return {name: feat[(year >= lo) & (year <= hi)] for name, (lo, hi) in split_cfg.items()}
