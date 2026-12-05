@@ -48,6 +48,30 @@ class FixedTimeController(Controller):
         return None
 
 
+class PlanSelectorController(FixedTimeController):
+    """Fixed timing whose plan follows a schedule, one plan per segment (hour).
+
+    A new plan takes effect only when a cycle starts, so no cycle is cut short.
+    """
+
+    def __init__(self, schedule: list, segment_s: int = 900, offset_s: int = 0):
+        self.schedule = [[int(g) for g in plan] for plan in schedule]
+        super().__init__(self.schedule[0])
+        self.segment_s, self.offset_s = segment_s, offset_s
+        self._last_phase = None
+
+    def reset(self, scenario) -> None:
+        self.greens = self.schedule[0]
+        self._last_phase = None
+
+    def request(self, t, obs, safety):
+        if safety.current_phase == 0 and self._last_phase != 0:
+            segment = max(0, (t - self.offset_s) // self.segment_s)
+            self.greens = self.schedule[min(segment, len(self.schedule) - 1)]
+        self._last_phase = safety.current_phase
+        return super().request(t, obs, safety)
+
+
 class ActuatedController(Controller):
     """SUMO's built-in actuated control on the same phases and min/max green (reference)."""
 
@@ -102,6 +126,8 @@ CONTROLLERS = {
     "fixed": lambda spec: FixedTimeController(spec["greens"]),
     "actuated": lambda spec: ActuatedController(),
     "gp": lambda spec: GPController(spec["expr"], spec.get("decision_interval_s", 5)),
+    "selector": lambda spec: PlanSelectorController(spec["schedule"], spec.get("segment_s", 900),
+                                                    spec.get("offset_s", 0)),
 }
 
 
