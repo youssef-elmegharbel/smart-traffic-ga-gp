@@ -66,7 +66,10 @@ fitness:
 levels:
   percentiles: [25, 50, 90]     # light, medium, heavy (training-years volume)
   reference_percentile: 99      # volume mapped to max_rate_vph
-  max_rate_vph: 2400            # total arrivals over all four approaches
+  # Total arrivals over all four approaches. Checked with scripts/time_one_sim.py: heavy
+  # (about 2080 veh/h) is just below saturation for the baseline when balanced and above it
+  # for the one-direction-heavy patterns, so it stresses the controllers without gridlock.
+  max_rate_vph: 2400
 
 data:
   lags: [1, 2, 3, 24, 168]
