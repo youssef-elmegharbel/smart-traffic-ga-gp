@@ -2,12 +2,13 @@
 import pandas as pd
 
 from traffic.levels import level_for_volume
+from traffic.scenarios import WINDOW_HOURS
 
 
 def window_hours(sc) -> pd.DatetimeIndex:
     """The 24 real hours a test C scenario replays (its name ends with the date)."""
     day = pd.Timestamp(sc.name.rsplit("_", 1)[1])
-    return pd.date_range(day, periods=len(sc.rate_profile), freq="h")
+    return pd.date_range(day, periods=WINDOW_HOURS, freq="h")
 
 
 def hourly_plan_schedule(hours: pd.DatetimeIndex, predictions: pd.Series, levels, plans: dict) -> list:
