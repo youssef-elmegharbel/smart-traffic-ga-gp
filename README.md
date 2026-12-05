@@ -1,11 +1,14 @@
 # Smart Traffic Management (Project C)
 
-Individual Machine Learning course project. One simulated four-way intersection in SUMO, comparing a fixed-time baseline, GA-optimized fixed plans, a GP-evolved adaptive rule and a stacked next-hour traffic volume predictor.
+Individual Machine Learning course project. One simulated four-way intersection in SUMO, comparing:
 
-Status: setup only. Implementation has not started.
+- a fixed-time baseline,
+- SUMO's actuated control (a reference, not a required baseline),
+- fixed signal plans optimised by a genetic algorithm (GA),
+- an adaptive signal rule evolved by genetic programming (GP),
+- a stacked next-hour traffic volume predictor, used to pick the GA plan for each hour.
 
-- Design: `docs/superpowers/specs/2026-12-05-smart-traffic-design.md`
-- Plan: `docs/superpowers/plans/2026-12-05-smart-traffic-implementation.md`
+Design: `docs/superpowers/specs/2026-12-05-smart-traffic-design.md`. Plan: `docs/superpowers/plans/2026-12-05-smart-traffic-implementation.md`.
 
 ## Setup
 
@@ -19,15 +22,64 @@ C:\envs\ml\Scripts\python.exe -m pip install -r requirements.txt
 C:\envs\ml\Scripts\python.exe -m pip install --no-deps -e .
 ```
 
-SUMO comes from the `eclipse-sumo` package, so no separate installer is needed. Importing `traffic` sets `SUMO_HOME`.
-
-```powershell
-C:\envs\ml\Scripts\sumo.exe --version
-```
+SUMO comes from the `eclipse-sumo` package, so no separate installer is needed. Importing `traffic` sets `SUMO_HOME`. In your own scripts, `import traffic` before pandas: libsumo clashes with the installed pyarrow, so the package blocks pyarrow in its process. libsumo prints a harmless pyarrow version warning.
 
 ## Data
 
-UCI Metro Interstate Traffic Volume (Hogue, DOI [10.24432/C5X60B](https://doi.org/10.24432/C5X60B), CC BY 4.0). The data is not committed. Download <https://archive.ics.uci.edu/static/public/492/metro+interstate+traffic+volume.zip> and extract the CSV to `data/raw/Metro_Interstate_Traffic_Volume.csv`.
+UCI Metro Interstate Traffic Volume (Hogue, DOI [10.24432/C5X60B](https://doi.org/10.24432/C5X60B), CC BY 4.0). The data is not committed.
+
+```powershell
+C:\envs\ml\Scripts\python.exe scripts\download_data.py
+```
+
+```powershell
+C:\envs\ml\Scripts\python.exe scripts\check_data.py
+```
+
+## Experiments
+
+Everything, in order (about an hour on 12 cores). Steps whose outputs already exist are skipped; add `--force` to redo them.
+
+```powershell
+C:\envs\ml\Scripts\python.exe scripts\run_all.py
+```
+
+| Step | Command (prefix `C:\envs\ml\Scripts\python.exe`) | Main outputs |
+|---|---|---|
+| Network, demand levels, scenarios | `scripts\build_scenarios.py` | `sim/net/`, `sim/scenarios/sets.json`, `results/levels.json` |
+| Time one episode | `scripts\time_one_sim.py` | `results/timing.txt` |
+| Next-hour prediction | `scripts\run_ensemble.py` | `results/ensemble/` |
+| GA fixed plans | `scripts\run_ga.py` | `results/ga/plans.json`, logbooks, `summary.csv` |
+| GP adaptive rule | `scripts\run_gp.py` | `results/gp/best.txt`, `best_tree.png`, logbooks |
+| Evaluation | `scripts\run_eval.py --set test_A` (also `test_B`, `test_C`) | `results/eval/` |
+| Figures | `scripts\make_plots.py` | `results/plots/` |
+
+`run_ga.py` and `run_gp.py` accept `--pop` and `--gens` for a quick smoke run, written under `results/smoke/`.
+
+## Seeds and reproducibility
+
+All parameters are in `config/settings.yaml`.
+
+- Scenario seeds come from three separate pools: training (1-3), validation (101-105), test (1001-1010). The seed fixes both the arrivals (written as explicit vehicles into the route file) and SUMO's driver randomness.
+- GA runs use seeds 11, 12, 13. GP runs use 21, 22, 23. scikit-learn and LightGBM use `ensemble.random_state`.
+- The same scenario, controller and seed give identical metrics, also across processes (tested).
+- Final GA plans and the final GP rule are chosen on the validation scenarios. Test scenarios are only used by `run_eval.py`.
+- `run_all.py` copies the settings, fitness weights included, to `results/run_settings.yaml` before the first test run.
+
+## Metric definitions
+
+Only vehicles scheduled to depart during the 900 s after the 300 s warm-up are counted.
+
+| Metric | Meaning |
+|---|---|
+| `mean_delay` | mean over vehicles of (arrival or end of episode) − scheduled departure − free-flow time (43.2 s), not below 0. Includes waiting to enter the network, and vehicles that never finish. |
+| `avg_wait`, `max_wait` | halting time (speed below 0.1 m/s) in the network, mean and largest, over vehicles that entered |
+| `avg_queue`, `max_queue` | halting vehicles on all eight incoming lanes together, per second: mean and largest |
+| `throughput` | counted vehicles that completed their trip |
+| `avg_travel_time` | arrival − scheduled departure, completed vehicles |
+| `n_longwait` | vehicles that waited more than 120 s |
+| `n_switches` | phase changes |
+| `n_uninserted`, `n_unfinished` | vehicles that never entered, or were still driving at the end |
 
 ## Tests
 
@@ -45,5 +97,5 @@ src/       the `traffic` package
 scripts/   one entry point per experiment
 tests/     unit and SUMO integration tests
 results/   CSV files, plots, saved models (not committed)
-report/    report and discussion notes
+report/    report outline, references and discussion notes
 ```
