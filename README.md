@@ -8,7 +8,9 @@ Individual Machine Learning course project. One simulated four-way intersection 
 - an adaptive signal rule evolved by genetic programming (GP),
 - a stacked next-hour traffic volume predictor, used to pick the GA plan for each hour.
 
-Design: `docs/superpowers/specs/2026-12-05-smart-traffic-design.md`. Plan: `docs/superpowers/plans/2026-12-05-smart-traffic-implementation.md`.
+To watch the methods side by side, see the [web showcase](#web-showcase).
+
+Design: `docs/superpowers/specs/2026-12-05-smart-traffic-design.md`. Plan: `docs/superpowers/plans/2026-12-05-smart-traffic-implementation.md`. Web showcase: `docs/superpowers/specs/2026-12-06-showcase-design.md` and `docs/superpowers/plans/2026-12-06-showcase-implementation.md`.
 
 ## Setup
 
@@ -78,6 +80,8 @@ C:\envs\ml\Scripts\python.exe scripts\record_showcase.py
 C:\envs\ml\Scripts\python.exe scripts\showcase.py
 ```
 
+- The page has three tabs: the intersections with queue chart and final results, the GP rule as a tree with its phase scores, and the forecast on the three test C days.
+- It needs a current browser and nothing new in Python. Run `record_showcase.py` again whenever the results change; it refuses to write a recording that differs from the saved evaluation.
 - Live mode runs SUMO on this computer for any test A or B scenario and test seed, or for custom traffic (which is not part of the evaluation). The server only listens on 127.0.0.1; Ctrl+C stops it.
 - `results/showcase/replay.html` is the fallback: four recorded scenarios in one file that opens by double click, with no server, SUMO or Python. If a live run fails, the live page offers to switch to the same recordings.
 - For test scenarios the final results are checked against the saved evaluation.
@@ -121,8 +125,9 @@ config/    settings file
 data/      dataset (not committed)
 sim/       generated network and scenario files
 src/       the `traffic` package
-scripts/   one entry point per experiment
+scripts/   one entry point per experiment, plus the replay and showcase
 tests/     unit and SUMO integration tests
 results/   CSV files, plots, saved models (not committed)
 report/    report outline, references and discussion notes
+docs/      designs, plans and handoff notes
 ```

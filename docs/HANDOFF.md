@@ -3,7 +3,7 @@
 ## State
 
 - All 13 tasks of `superpowers/plans/2026-12-05-smart-traffic-implementation.md` are done, plus the full experiment run, a whole-project review, and the bonus visual replay (`scripts/replay.py`).
-- Web showcase (2026-12-06): `scripts/showcase.py` (live) and `scripts/record_showcase.py` (one-file fallback in `results/showcase/replay.html`; rerun it after any change to results). Design and plan are in `docs/superpowers/`. Code in `src/traffic/showcase/`.
+- Web showcase (2026-12-06), done and tried by Youssef: `scripts/showcase.py` (live, http://127.0.0.1:8765/) and `scripts/record_showcase.py` (one-file fallback in `results/showcase/replay.html`; rerun it after any change to results). Design and plan are in `docs/superpowers/`. Code in `src/traffic/showcase/`, tests in `tests/test_showcase_*.py` (162 tests in total).
 - Report material: `report/outline.md`, `report/discussion_notes.md`, `report/references.bib`. Results are under `results/` (not committed).
 - Public repository: `https://github.com/youssef-elmegharbel/smart-traffic-ga-gp` (`origin`, branch `main`).
 
@@ -40,4 +40,5 @@ Forecast on 2018: stacking MAE 146.2, RMSE 222.7, level with LightGBM (146.2, 22
 - `run_all.py` skips steps whose outputs exist. After changing the forecaster, rerun `run_ensemble.py`, `run_eval.py --set test_C` and `make_plots.py`, and copy `config/settings.yaml` to `results/run_settings.yaml`.
 - The replay uses `traci` with `sumo-gui` (libsumo has no viewer on Windows). Without `--close`, `traci.close()` waits until every window is closed; SUMO first shows a "Simulation ended" box. `traci.gui.screenshot` writes the file only after a further simulation step. A `<snapshot>` entry in the viewer settings made SUMO drop the connection.
 - Never commit course documents, `CLAUDE.md`, data or results (`.gitignore` covers them). Keep the repository-local git `user.email` as it is.
+- Showcase: `run_episode(observer=...)` only reads from the simulation, and a test keeps metrics identical with it. The page script has no automated tests; after changing `src/traffic/showcase/static/`, check live mode and the recorded file in a browser. The road drawing in `draw.js` is hand-matched to the network in `network.py`. The live "delay, finished" counter covers only vehicles that have left, so it flatters a congested method during a run.
 - Ask Youssef before pushing, rewriting history, or changing anything that alters results or scope.
