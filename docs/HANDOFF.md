@@ -3,6 +3,7 @@
 ## State
 
 - All 13 tasks of `superpowers/plans/2026-12-05-smart-traffic-implementation.md` are done, plus the full experiment run, a whole-project review, and the bonus visual replay (`scripts/replay.py`).
+- Web showcase (2026-12-06): `scripts/showcase.py` (live) and `scripts/record_showcase.py` (one-file fallback in `results/showcase/replay.html`; rerun it after any change to results). Design and plan are in `docs/superpowers/`. Code in `src/traffic/showcase/`.
 - Report material: `report/outline.md`, `report/discussion_notes.md`, `report/references.bib`. Results are under `results/` (not committed).
 - Public repository: `https://github.com/youssef-elmegharbel/smart-traffic-ga-gp` (`origin`, branch `main`).
 

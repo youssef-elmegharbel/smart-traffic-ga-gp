@@ -66,6 +66,23 @@ C:\envs\ml\Scripts\python.exe scripts\replay.py --scenario A_heavy_ew_heavy
 
 One window opens per method, by default baseline, the GA plan and GP. Add `--method baseline gp actuated` to choose, `--paused` to start each window with its play button, `--delay 200` to slow down (milliseconds per simulated second, default 100) and `--close` to close the windows automatically. A wrong `--scenario` name lists the valid ones. Without `--close`, dismiss the "Simulation ended" box in each window and close it; the metrics then print and are checked against the saved evaluation.
 
+## Web showcase
+
+A browser page that shows the methods side by side on identical traffic, with the GP rule tree and its live phase scores, and forecast against actual volume (after the full run). Record the fallback once, then start the live page:
+
+```powershell
+C:\envs\ml\Scripts\python.exe scripts\record_showcase.py
+```
+
+```powershell
+C:\envs\ml\Scripts\python.exe scripts\showcase.py
+```
+
+- Live mode runs SUMO on this computer for any test A or B scenario and test seed, or for custom traffic (which is not part of the evaluation). The server only listens on 127.0.0.1; Ctrl+C stops it.
+- `results/showcase/replay.html` is the fallback: four recorded scenarios in one file that opens by double click, with no server, SUMO or Python. If a live run fails, the live page offers to switch to the same recordings.
+- For test scenarios the final results are checked against the saved evaluation.
+- The "delay, finished" counter covers only vehicles that have already left, so it understates a congested method while the run is going. Compare queues during the run and the final table at the end.
+
 ## Seeds and reproducibility
 
 All parameters are in `config/settings.yaml`.

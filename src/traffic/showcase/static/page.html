@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart traffic showcase</title>
+<style>
+{{style}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Smart traffic management</h1>
+  <nav>
+    <button class="tab on" data-tab="road">Intersection</button>
+    <button class="tab" data-tab="gp">GP rule</button>
+    <button class="tab" data-tab="forecast">Forecast</button>
+  </nav>
+</header>
+
+<section id="setup" class="card">
+  <div class="row">
+    <div class="seg"><button data-source="live">Live</button><button data-source="recorded">Recorded</button></div>
+    <span class="live-only row">
+      <label>Scenario <select id="scenario"></select></label>
+      <label>Seed <select id="seed"></select></label>
+    </span>
+    <span class="recorded-only row"><label>Recording <select id="recording"></select></label></span>
+    <span id="methods" class="row"></span>
+    <button id="run" class="primary live-only">Run live</button>
+  </div>
+  <div id="custom" class="row" hidden>
+    <label>Total volume <input type="range" id="volume" min="100" max="2400" step="50" value="1400"><output></output> veh/h</label>
+    <label>North <input type="range" id="n" min="0" max="10" value="5"><output></output></label>
+    <label>East <input type="range" id="e" min="0" max="10" value="5"><output></output></label>
+    <label>South <input type="range" id="s" min="0" max="10" value="5"><output></output></label>
+    <label>West <input type="range" id="w" min="0" max="10" value="5"><output></output></label>
+    <label>Left turns <input type="range" id="left" min="0" max="0.6" step="0.05" value="0.2"><output></output></label>
+    <label>Seed <input type="number" id="customSeed" min="0" max="99999" value="1" step="1"></label>
+    <span class="tag">Custom traffic is not part of the evaluation</span>
+  </div>
+</section>
+
+<div id="banner" hidden><span></span><button id="fallback">Switch to recording</button></div>
+
+<section id="player" class="card row">
+  <button id="play">Pause</button>
+  <div class="seg" id="speeds"><button data-speed="1">1x</button><button data-speed="4" class="on">4x</button><button data-speed="16">16x</button><button data-speed="60">60x</button></div>
+  <input id="seek" type="range" min="0" step="1" value="0" aria-label="time">
+  <span id="clock"></span>
+  <button id="skip">Skip warm-up</button>
+</section>
+
+<section id="tab-road">
+  <h2 id="title"></h2>
+  <div id="panels"></div>
+  <div class="card">
+    <div class="row between"><h3>Vehicles queued on the approaches</h3><span id="legend" class="row"></span></div>
+    <div class="chart"><canvas id="queueChart"></canvas><div class="tip" hidden></div></div>
+  </div>
+  <div class="card" id="results">
+    <div class="row between"><h3>Final results</h3><button id="reveal">Show now</button></div>
+    <div id="table"></div>
+  </div>
+</section>
+
+<section id="tab-gp" hidden>
+  <div class="gp-grid">
+    <div class="card"><canvas id="gpRoad" class="road"></canvas><p class="dim" id="gpSignal"></p></div>
+    <div>
+      <div class="card"><h3>Phase scores at the latest decision</h3><div id="scores"></div>
+        <p class="dim">Every 5 s the rule scores all four phases. The highest score wins; the safety layer still enforces yellow, all-red and 8 to 60 s of green.</p></div>
+      <div class="card"><h3>The evolved rule</h3><div id="tree"></div><p><code id="rule"></code></p>
+        <p class="dim">if a &gt; b: the third branch applies when the first is larger than the second, otherwise the fourth. ÷ returns 1 when dividing by zero.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="tab-forecast" hidden>
+  <div class="card">
+    <div class="row between"><label>Test day <select id="day"></select></label><span id="series" class="row"></span></div>
+    <h3>Traffic volume, next-hour forecast against actual (veh/h)</h3>
+    <div class="chart tall"><canvas id="forecastChart"></canvas><div class="tip" hidden></div></div>
+    <h3>Demand level per hour (L light, M medium, H heavy)</h3>
+    <div id="levels"></div>
+  </div>
+  <div class="card"><h3>Error over all of 2018</h3><div id="errors"></div></div>
+</section>
+
+<script type="application/json" id="data">{{data}}</script>
+<script>
+{{scripts}}
+</script>
+</body>
+</html>
