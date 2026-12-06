@@ -91,9 +91,11 @@ class GPController(Controller):
         self.interval = decision_interval_s
         self._rule = gp.compile(expr, _PSET)
         self._last_decision = None
+        self.last_eval = None       # (t, scores, chosen phase) of the latest decision
 
     def reset(self, scenario) -> None:
         self._last_decision = None
+        self.last_eval = None
 
     def scores(self, obs: Observation) -> np.ndarray:
         """One score per phase; NaN and infinities become -inf (never chosen)."""
@@ -111,6 +113,12 @@ class GPController(Controller):
             return None
         self._last_decision = t
         scores = self.scores(obs)
+        chosen = self._choose(scores, safety)
+        self.last_eval = (t, scores, chosen)
+        return chosen
+
+    @staticmethod
+    def _choose(scores: np.ndarray, safety: SafetyLayer) -> int | None:
         current = safety.current_phase
         if safety.must_switch:
             scores = scores.copy()

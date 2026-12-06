@@ -79,13 +79,14 @@ class _Observer:
 
 
 def run_episode(sc: Scenario, ctrl_spec: dict, settings, gui: bool = False, gui_args=(),
-                additional=()) -> EpisodeResult:
+                additional=(), observer=None) -> EpisodeResult:
     """Simulate warm-up plus measured time and report metrics for the measured part.
 
     Only vehicles scheduled to depart in the measured window are counted. A vehicle's
     delay runs from its scheduled departure to its arrival, or to the end of the episode
     if it never arrives (including vehicles that never got into the network).
     ``gui_args`` are extra viewer options and ``additional`` extra SUMO additional files.
+    ``observer`` may watch the episode: it gets ``start`` once and ``step`` every second.
     """
     if gui:
         import traci as sim
@@ -125,11 +126,13 @@ def run_episode(sc: Scenario, ctrl_spec: dict, settings, gui: bool = False, gui_
         try:
             if controller.uses_builtin_tls:
                 sim.trafficlight.setProgram("C", "actuated")
-            observer = _Observer(sim)
+            tracker = _Observer(sim)
+            if observer is not None:
+                observer.start(sim, scheduled, warmup, end)
             shown, previous_code = None, 0
             for t in range(end):
                 if not controller.uses_builtin_tls:
-                    obs = observer.observe(t, safety) if controller.uses_observation else None
+                    obs = tracker.observe(t, safety) if controller.uses_observation else None
                     state = safety.step(controller.request(t, obs, safety))
                     code = state.phase if state.kind == "green" else (
                         YELLOW_CODE if state.kind == "yellow" else ALLRED_CODE)
@@ -144,7 +147,7 @@ def run_episode(sc: Scenario, ctrl_spec: dict, settings, gui: bool = False, gui_
                 now = sim.simulation.getTime()
                 for vid in sim.simulation.getArrivedIDList():
                     arrived[vid] = now
-                observer.accumulate()
+                tracker.accumulate()
                 if t >= warmup:
                     i = t - warmup
                     queue_series[i] = sum(sim.lane.getLastStepHaltingNumber(lane) for lane in _LANES)
@@ -152,6 +155,8 @@ def run_episode(sc: Scenario, ctrl_spec: dict, settings, gui: bool = False, gui_
                     if code == YELLOW_CODE and previous_code >= 0:
                         n_switches += 1
                 previous_code = code
+                if observer is not None:
+                    observer.step(t, sim, controller, tracker.wait, arrived)
         finally:
             sim.close()
 
@@ -159,7 +164,7 @@ def run_episode(sc: Scenario, ctrl_spec: dict, settings, gui: bool = False, gui_
     done = [vid for vid in measured if vid in arrived]
     inserted = [vid for vid in measured if vid in departed]
     delay = [max(0.0, arrived.get(vid, end) - scheduled[vid] - FREE_FLOW_S) for vid in measured]
-    waits = np.array([observer.wait.get(vid, 0) for vid in inserted], dtype=float)
+    waits = np.array([tracker.wait.get(vid, 0) for vid in inserted], dtype=float)
 
     def mean(values) -> float:
         return float(np.mean(values)) if len(values) else 0.0
